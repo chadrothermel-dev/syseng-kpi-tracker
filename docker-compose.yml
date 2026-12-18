@@ -1,0 +1,10 @@
+services:
+  syseng-kpi-studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/chadrothermel-dev/syseng-kpi-tracker:latest
+    container_name: syseng-kpi-studio
+    ports:
+      - "8080:80"
+    restart: unless-stopped

@@ -92,6 +92,17 @@ npm run dist:win
 ```
 Installers and portable executables will be generated in `release/`.
 
+### Option 4: Deploy as a Container (Docker / GHCR)
+Run the prebuilt multi-arch (`linux/amd64`, `linux/arm64`) image from GitHub Container Registry:
+```bash
+docker run -d --name syseng-kpi-studio -p 8080:80 ghcr.io/chadrothermel-dev/syseng-kpi-tracker:latest
+```
+Or build and run locally with Docker Compose:
+```bash
+docker compose up -d --build
+```
+Then open **http://localhost:8080**.
+
 ---
 
 ## Keyboard Shortcuts
@@ -101,6 +112,9 @@ Installers and portable executables will be generated in `release/`.
 ---
 
 ## Latest Changes
+
+### v1.1.1 — 2026-12-18
+- **Container Deployment Support:** Added multi-stage `Dockerfile` (Node 22 → `nginx:1.27-alpine`), `docker/nginx.conf`, `.dockerignore`, `docker-compose.yml`, and `.github/workflows/build-container.yml` to publish multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/chadrothermel-dev/syseng-kpi-tracker`.
 
 ### v1.1.0 — 2026-12-18
 - **Local SQLite Database for Windows Desktop App:** Added `sql.js` + Electron IPC bridge (`electron/db.cjs`, `electron/preload.cjs`) so the Windows installer/portable app stores all data in `%APPDATA%\SysEng KPI Studio\syseng-kpi.db` instead of browser `localStorage`. The GitHub Pages web app remains unchanged and continues using `localStorage`.
