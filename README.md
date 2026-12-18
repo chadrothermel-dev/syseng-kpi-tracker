@@ -7,6 +7,22 @@ A professional, local-first **Systems Engineering & Project KPI Tracker** built 
 
 ---
 
+## Interface Screenshots
+
+### Overview Dashboard
+![Overview Dashboard](docs/screenshots/01-overview.png)
+
+### KPIs & Historical Trends
+![KPIs & Historical Trends](docs/screenshots/02-kpis-trends.png)
+
+### Projects & Systems Engineering Tasks
+![Projects & Tasks](docs/screenshots/03-projects-tasks.png)
+
+### Executive Reports & Exports
+![Executive Reports & Exports](docs/screenshots/04-reports-export.png)
+
+---
+
 ## Key Features
 
 - **4-Pillar Systems Engineering Framework + Custom KPIs**
@@ -67,6 +83,9 @@ Installers and portable executables will be generated in `release/`.
 ---
 
 ## Latest Changes
+
+### v1.0.1 — 2026-12-18
+- Added live interface screenshots to `README.md` under `docs/screenshots/` (Overview Dashboard, KPIs & Trends, Projects & Tasks, Executive Reports & Exports).
 
 ### v1.0.0 — 2026-12-18
 - **Initial Release of SysEng KPI Studio**
