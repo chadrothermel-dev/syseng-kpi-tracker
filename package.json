@@ -1,7 +1,7 @@
 {
   "name": "syseng-kpi-tracker",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SysEng KPI Studio — Systems Engineering & Project KPI Tracking Web & Desktop App",
   "main": "electron/main.cjs",
   "type": "module",
@@ -13,7 +13,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
-    "dist:win": "npm run build:electron && electron-builder --win"
+    "dist:win": "npm run build:electron && electron-builder --win --publish never"
   },
   "build": {
     "appId": "com.chadrothermel.sysengkpi",

@@ -86,6 +86,7 @@ Installers and portable executables will be generated in `release/`.
 
 ### v1.0.1 — 2026-12-18
 - Added live interface screenshots to `README.md` under `docs/screenshots/` (Overview Dashboard, KPIs & Trends, Projects & Tasks, Executive Reports & Exports).
+- Fixed `dist:win` script (`--publish never`) so `electron-builder` does not fail on tag-triggered GitHub Actions builds before `action-gh-release` attaches the `.exe` files.
 
 ### v1.0.0 — 2026-12-18
 - **Initial Release of SysEng KPI Studio**
