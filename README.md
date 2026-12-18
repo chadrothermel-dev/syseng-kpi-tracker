@@ -61,6 +61,15 @@ Open **https://chadrothermel-dev.github.io/syseng-kpi-tracker/**. Your data is s
    - `SysEng.KPI.Studio.x.y.z.exe` (Portable executable — no install required).
 3. **Storage:** Unlike the web version (which uses browser `localStorage`), the Windows desktop app stores all KPIs, observations, projects, and tasks in a local **SQLite** database at `%APPDATA%\SysEng KPI Studio\syseng-kpi.db`.
 
+> **Note — Windows SmartScreen Prompt (Safe to Allow):**
+> SysEng KPI Studio is 100% open-source, built directly from this repository via GitHub Actions, and stores all data locally on your machine with no telemetry or external network calls. Because the public GitHub Release executable is not signed with a paid Certificate Authority (CA) certificate, Windows Defender SmartScreen will display a **"Windows protected your PC"** prompt the first time you run the installer or portable `.exe`.
+>
+> To allow and run it:
+> 1. Click **More info**
+> 2. Click **Run anyway**
+>
+> ![Windows SmartScreen Prompt — Click More info then Run anyway](docs/screenshots/windows-smartscreen-prompt.jpg)
+
 #### Windows Code Signing (Removing SmartScreen / Publisher Warnings)
 - **Automated CI Signing:** Add `WIN_CSC_LINK` (base64-encoded `.pfx` from a trusted CA or Azure Trusted Signing) and `WIN_CSC_KEY_PASSWORD` to your repository's GitHub Actions secrets. The `Build Windows Executable` workflow will sign both `.exe` files automatically.
 - **Local Self-Signed Trust (Your Workstation):** After building locally with `npm run dist:win`, run:
@@ -96,6 +105,7 @@ Installers and portable executables will be generated in `release/`.
 ### v1.1.0 — 2026-12-18
 - **Local SQLite Database for Windows Desktop App:** Added `sql.js` + Electron IPC bridge (`electron/db.cjs`, `electron/preload.cjs`) so the Windows installer/portable app stores all data in `%APPDATA%\SysEng KPI Studio\syseng-kpi.db` instead of browser `localStorage`. The GitHub Pages web app remains unchanged and continues using `localStorage`.
 - **Windows Code Signing Support:** Added `CSC_LINK` / `CSC_KEY_PASSWORD` support in GitHub Actions and created `scripts/sign-windows.ps1` for local Authenticode signing and certificate trust.
+- **Windows SmartScreen Guide:** Added a safety notice and visual walkthrough screenshot (`docs/screenshots/windows-smartscreen-prompt.jpg`) in `README.md` for allowing the unsigned public release `.exe` in Windows.
 
 ### v1.0.1 — 2026-12-18
 - Added live interface screenshots to `README.md` under `docs/screenshots/` (Overview Dashboard, KPIs & Trends, Projects & Tasks, Executive Reports & Exports).
