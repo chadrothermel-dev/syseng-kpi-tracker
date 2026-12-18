@@ -1,0 +1,77 @@
+# SysEng KPI Studio
+
+A professional, local-first **Systems Engineering & Project KPI Tracker** built for infrastructure engineers, SREs, and technical leads. Track **DORA**, **SRE**, **ITIL/Security**, and **Project Delivery** metrics in one clean dashboard — hosted free on GitHub Pages, runnable locally via `git clone`, or installable as a native **Windows `.exe`** application.
+
+- **Live Web App (GitHub Pages):** https://chadrothermel-dev.github.io/syseng-kpi-tracker/
+- **Process & Architecture Docs:** [docs/PROCESS.md](docs/PROCESS.md)
+
+---
+
+## Key Features
+
+- **4-Pillar Systems Engineering Framework + Custom KPIs**
+  - **DORA & Delivery:** Deployment Frequency, Lead Time for Changes, Change Failure Rate, MTTR (with automatic **Elite / High / Medium / Low** tier classification).
+  - **SRE & Reliability:** Core Infra Availability, SLO Error Budget Remaining, Actionable Alert Ratio.
+  - **ITIL & Security Ops:** Patch & CIS Compliance, Incident SLA Compliance, Automation Toil Hours Saved.
+  - **Project & Portfolio:** Milestone On-Time Delivery, Sprint Planned-to-Done Ratio.
+  - Create **unlimited custom KPIs** with custom units, targets, warning thresholds, and direction (`higher-better` or `lower-better`).
+- **Low-Friction Data Entry**
+  - **Quick Log (`N` key):** Log a single KPI observation with optional project link and context note in seconds.
+  - **Weekly Check-In Grid:** Spreadsheet-style inline table to update multiple KPIs at once with live RAG status previews.
+  - **CSV Bulk Import:** Import historical KPI rows from CSV (`Date, KPI Name, Value, Note`).
+- **Built-in Executive & Operational Dashboards**
+  - Portfolio Health Score (0–100) and Red/Amber/Green (RAG) distribution.
+  - Interactive trend charts with Target reference lines and **median (p50)** statistics.
+  - Pillar attainment breakdown and **Attention Needed** panel for at-risk KPIs and projects.
+- **Projects & Tasks Tracker**
+  - Track infrastructure initiatives, budget vs. actual hours, milestone progress, task statuses, and estimated automation hours saved.
+- **Professional Reporting & Exports**
+  - **Print / Save as PDF** with clean print stylesheet.
+  - **Markdown (`.md`)** executive report export (ready for Notion, GitHub, or email).
+  - **CSV exports** for KPI Scorecard, Raw Observations, and Projects & ROI.
+  - **JSON Backup & Restore** to move data seamlessly between the web app and Windows desktop app.
+
+---
+
+## How to Use
+
+### Option 1: Use Online (Zero Install)
+Open **https://chadrothermel-dev.github.io/syseng-kpi-tracker/**. Your data is saved locally in your browser (`localStorage`). Sample 8-week Systems Engineering data is preloaded so you can explore immediately, and you can clear it anytime under **Import & Backup → Clear Entries & Projects**.
+
+### Option 2: Install on Windows (`.exe`)
+1. Go to the **Releases** page (or **Actions → Build Windows Executable**) in this repository.
+2. Download either:
+   - `SysEng KPI Studio Setup x.y.z.exe` (Windows NSIS installer with Start Menu & Desktop shortcuts), or
+   - `SysEng KPI Studio x.y.z.exe` (Portable executable — no install required).
+
+### Option 3: Run Locally from Source
+```bash
+git clone https://github.com/chadrothermel-dev/syseng-kpi-tracker.git
+cd syseng-kpi-tracker
+npm install
+npm run dev
+```
+
+To build the Windows `.exe` locally on Windows:
+```bash
+npm run dist:win
+```
+Installers and portable executables will be generated in `release/`.
+
+---
+
+## Keyboard Shortcuts
+
+- `N` — Open **Quick Log KPI Entry** modal from anywhere (outside text inputs).
+
+---
+
+## Latest Changes
+
+### v1.0.0 — 2026-12-18
+- **Initial Release of SysEng KPI Studio**
+  - Implemented 4-pillar KPI engine (DORA, SRE, ITIL/Security, Project Delivery) with RAG evaluation, p50 median stats, and automatic DORA tiering.
+  - Added Overview Dashboard, KPIs & Trends Explorer (with custom KPI creation), Weekly Check-In Grid, and Projects & Tasks tracker.
+  - Built Executive Report Builder with Print/PDF, Markdown (`.md`), CSV (Scorecard, Raw Entries, Projects), and JSON Backup/Restore + CSV Import.
+  - Added Electron + `electron-builder` packaging for Windows NSIS Installer and Portable `.exe`.
+  - Configured GitHub Actions workflows for automated GitHub Pages deployment and Windows `.exe` builds.
