@@ -54,11 +54,20 @@ A professional, local-first **Systems Engineering & Project KPI Tracker** built 
 ### Option 1: Use Online (Zero Install)
 Open **https://chadrothermel-dev.github.io/syseng-kpi-tracker/**. Your data is saved locally in your browser (`localStorage`). Sample 8-week Systems Engineering data is preloaded so you can explore immediately, and you can clear it anytime under **Import & Backup → Clear Entries & Projects**.
 
-### Option 2: Install on Windows (`.exe`)
-1. Go to the **Releases** page (or **Actions → Build Windows Executable**) in this repository.
+### Option 2: Install on Windows (`.exe` + Local SQLite Database)
+1. Go to the [Releases](https://github.com/chadrothermel-dev/syseng-kpi-tracker/releases) page in this repository.
 2. Download either:
-   - `SysEng KPI Studio Setup x.y.z.exe` (Windows NSIS installer with Start Menu & Desktop shortcuts), or
-   - `SysEng KPI Studio x.y.z.exe` (Portable executable — no install required).
+   - `SysEng.KPI.Studio.Setup.x.y.z.exe` (Windows NSIS installer with Start Menu & Desktop shortcuts), or
+   - `SysEng.KPI.Studio.x.y.z.exe` (Portable executable — no install required).
+3. **Storage:** Unlike the web version (which uses browser `localStorage`), the Windows desktop app stores all KPIs, observations, projects, and tasks in a local **SQLite** database at `%APPDATA%\SysEng KPI Studio\syseng-kpi.db`.
+
+#### Windows Code Signing (Removing SmartScreen / Publisher Warnings)
+- **Automated CI Signing:** Add `WIN_CSC_LINK` (base64-encoded `.pfx` from a trusted CA or Azure Trusted Signing) and `WIN_CSC_KEY_PASSWORD` to your repository's GitHub Actions secrets. The `Build Windows Executable` workflow will sign both `.exe` files automatically.
+- **Local Self-Signed Trust (Your Workstation):** After building locally with `npm run dist:win`, run:
+  ```powershell
+  .\scripts\sign-windows.ps1 -TrustLocally
+  ```
+  This creates a local Code Signing certificate, installs it into your `CurrentUser\Root` and `CurrentUser\TrustedPublisher` stores, and signs the executables in `release\`.
 
 ### Option 3: Run Locally from Source
 ```bash
@@ -83,6 +92,10 @@ Installers and portable executables will be generated in `release/`.
 ---
 
 ## Latest Changes
+
+### v1.1.0 — 2026-12-18
+- **Local SQLite Database for Windows Desktop App:** Added `sql.js` + Electron IPC bridge (`electron/db.cjs`, `electron/preload.cjs`) so the Windows installer/portable app stores all data in `%APPDATA%\SysEng KPI Studio\syseng-kpi.db` instead of browser `localStorage`. The GitHub Pages web app remains unchanged and continues using `localStorage`.
+- **Windows Code Signing Support:** Added `CSC_LINK` / `CSC_KEY_PASSWORD` support in GitHub Actions and created `scripts/sign-windows.ps1` for local Authenticode signing and certificate trust.
 
 ### v1.0.1 — 2026-12-18
 - Added live interface screenshots to `README.md` under `docs/screenshots/` (Overview Dashboard, KPIs & Trends, Projects & Tasks, Executive Reports & Exports).

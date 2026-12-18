@@ -1,5 +1,6 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
+const { getDbPath, loadData, saveData } = require('./db.cjs');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -13,12 +14,12 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
 
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 
-  // Open external links in default browser
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
@@ -26,6 +27,12 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  const userDataDir = app.getPath('userData');
+
+  ipcMain.handle('db:load', async () => loadData(userDataDir));
+  ipcMain.handle('db:save', async (_event, data) => saveData(userDataDir, data));
+  ipcMain.handle('db:path', () => getDbPath(userDataDir));
+
   createWindow();
 
   app.on('activate', () => {

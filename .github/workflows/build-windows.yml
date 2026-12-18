@@ -30,6 +30,9 @@ jobs:
 
       - name: Build Windows Installer & Portable EXE
         run: npm run dist:win
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4

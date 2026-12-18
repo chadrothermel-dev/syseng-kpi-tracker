@@ -5,6 +5,7 @@ import { downloadFile, parseCsvImport } from '../utils/exporters';
 
 interface DataViewProps {
   data: AppData;
+  dbPath?: string | null;
   onImportJson: (next: AppData) => void;
   onImportCsvEntries: (entries: KpiEntry[]) => void;
   onResetDemo: () => void;
@@ -13,6 +14,7 @@ interface DataViewProps {
 
 export function DataView({
   data,
+  dbPath,
   onImportJson,
   onImportCsvEntries,
   onResetDemo,
@@ -74,7 +76,9 @@ export function DataView({
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white">Import, Backup & Data</h1>
         <p className="text-sm text-slate-400">
-          Your data is stored locally in your browser/app. Export JSON backups anytime to sync between GitHub Pages and the Windows desktop app.
+          {dbPath
+            ? `Stored in local SQLite database: ${dbPath}`
+            : 'Your data is stored locally in your browser. Export JSON backups anytime to sync between GitHub Pages and the Windows desktop app.'}
         </p>
       </div>
 

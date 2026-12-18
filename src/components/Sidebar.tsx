@@ -16,6 +16,7 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   onOpenQuickLog: () => void;
   atRiskCount: number;
+  dbPath?: string | null;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -27,7 +28,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] =
   { id: 'data', label: 'Import & Backup', icon: Database },
 ];
 
-export function Sidebar({ activeTab, onSelectTab, onOpenQuickLog, atRiskCount }: SidebarProps) {
+export function Sidebar({ activeTab, onSelectTab, onOpenQuickLog, atRiskCount, dbPath }: SidebarProps) {
   return (
     <aside className="no-print flex w-full flex-col border-b border-slate-800 bg-slate-900/90 md:w-64 md:shrink-0 md:border-r md:border-b-0">
       <div className="flex items-center justify-between px-5 py-4 md:border-b md:border-slate-800">
@@ -82,8 +83,10 @@ export function Sidebar({ activeTab, onSelectTab, onOpenQuickLog, atRiskCount }:
       </nav>
 
       <div className="hidden border-t border-slate-800 px-5 py-3 text-[11px] text-slate-500 md:block">
-        <div>Local-First Storage</div>
-        <div className="text-slate-400">Zero-backend · Export anytime</div>
+        <div>{dbPath ? 'Local SQLite Database' : 'Local-First Browser Storage'}</div>
+        <div className="truncate text-slate-400" title={dbPath ?? undefined}>
+          {dbPath ? 'syseng-kpi.db · Export anytime' : 'Zero-backend · Export anytime'}
+        </div>
       </div>
     </aside>
   );

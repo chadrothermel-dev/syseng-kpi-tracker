@@ -18,20 +18,42 @@ import type {
 import { calculateOverallHealth } from './utils/kpiMath';
 import {
   clearAllEntriesAndProjects,
+  isDesktopDbAvailable,
   loadAppData,
+  loadAppDataAsync,
   resetToSeedData,
   saveAppData,
 } from './utils/storage';
 
 export function App() {
   const [data, setData] = useState<AppData>(() => loadAppData());
+  const [dbReady, setDbReady] = useState(() => !isDesktopDbAvailable());
+  const [dbPath, setDbPath] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [quickLogKpiId, setQuickLogKpiId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
+    if (!isDesktopDbAvailable()) return;
+    let cancelled = false;
+    loadAppDataAsync().then((loaded) => {
+      if (!cancelled) {
+        setData(loaded);
+        setDbReady(true);
+      }
+    });
+    window.sysengDb?.getDbPath().then((p) => {
+      if (!cancelled) setDbPath(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dbReady) return;
     saveAppData(data);
-  }, [data]);
+  }, [data, dbReady]);
 
   // Keyboard shortcut: 'N' opens Quick Log modal when not typing in an input
   useEffect(() => {
@@ -154,6 +176,7 @@ export function App() {
         onSelectTab={setActiveTab}
         onOpenQuickLog={() => openQuickLogFor(undefined)}
         atRiskCount={health.red + health.amber}
+        dbPath={dbPath}
       />
 
       <main className="flex-1 overflow-y-auto p-5 md:p-8">
@@ -192,6 +215,7 @@ export function App() {
           {activeTab === 'data' && (
             <DataView
               data={data}
+              dbPath={dbPath}
               onImportJson={(next) => setData(next)}
               onImportCsvEntries={(entries) =>
                 setData((prev) => ({ ...prev, entries: [...prev.entries, ...entries] }))

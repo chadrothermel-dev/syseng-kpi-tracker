@@ -3,12 +3,30 @@ import type { AppData } from '../types/kpi';
 
 const STORAGE_KEY = 'syseng_kpi_studio_v1';
 
+export interface SysEngDbBridge {
+  loadData: () => Promise<AppData | null>;
+  saveData: (data: AppData) => Promise<void>;
+  getDbPath: () => Promise<string>;
+}
+
+declare global {
+  interface Window {
+    sysengDb?: SysEngDbBridge;
+  }
+}
+
+export function isDesktopDbAvailable(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.sysengDb);
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const seeded = createSeedData();
-      saveAppData(seeded);
+      if (!isDesktopDbAvailable()) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+      }
       return seeded;
     }
     const parsed = JSON.parse(raw) as AppData;
@@ -21,12 +39,37 @@ export function loadAppData(): AppData {
   }
 }
 
+export async function loadAppDataAsync(): Promise<AppData> {
+  if (window.sysengDb) {
+    try {
+      const dbData = await window.sysengDb.loadData();
+      if (dbData && Array.isArray(dbData.kpis)) {
+        return dbData;
+      }
+      const seeded = createSeedData();
+      await window.sysengDb.saveData(seeded);
+      return seeded;
+    } catch (err) {
+      console.error('Failed to load from SQLite DB:', err);
+    }
+  }
+  return loadAppData();
+}
+
 export function saveAppData(data: AppData): void {
+  const next: AppData = {
+    ...data,
+    lastUpdated: new Date().toISOString(),
+  };
+
+  if (window.sysengDb) {
+    window.sysengDb.saveData(next).catch((err) => {
+      console.error('Failed to save KPI data to SQLite DB:', err);
+    });
+    return;
+  }
+
   try {
-    const next: AppData = {
-      ...data,
-      lastUpdated: new Date().toISOString(),
-    };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch (err) {
     console.error('Failed to save KPI data to localStorage:', err);
