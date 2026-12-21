@@ -113,6 +113,12 @@ Then open **http://localhost:8080**.
 
 ## Latest Changes
 
+### v1.2.0 — 2026-12-21
+- **Full KPI, Project & Task Editing + Safe Confirmations:** Added Edit and Delete KPI (removing associated entries with inline two-step confirmation), Edit Project (including `actualHours`), Edit Task, and inline two-step confirmations for Delete Project, Load Sample Demo Data, and Clear Entries & Projects.
+- **RFC-4180 CSV & Export Hardening:** Upgraded CSV import (`parseCsvImport`) to support quoted commas, escaped `""` quotes, CRLF/multiline cells, calendar date validation, empty-cell rejection, and collision-free UUIDs; added CSV formula-injection neutralization, Markdown table pipe/newline escaping, and local-date report stamps.
+- **KPI Math & Storage Resilience:** Fixed `getKpiStats` attainment edge cases for `target <= 0`, normalized missing `projects`/`tasks` arrays on JSON/storage load, serialized Electron SQLite operations through a promise queue, made DB persistence atomic (`.tmp` + rename) with corruption backup, and restricted `shell.openExternal` to `http:`/`https:` URLs.
+- **Accessibility, Code Splitting & Lint/CI:** Added shared accessible `Modal` (`role="dialog"`, `aria-modal`, `Escape`/backdrop close), semantic `<button>` triggers in Overview Dashboard, empty filter states in KPI Explorer, `React.lazy` + `Suspense` tab splitting with `manualChunks` (`recharts`, `icons`) keeping all chunks under 500 kB, zero `oxlint` warnings, 12/12 Vitest unit tests passing, and `npm run lint` in the Windows CI workflow.
+
 ### v1.1.1 — 2026-12-18
 - **Container Deployment Support:** Added multi-stage `Dockerfile` (Node 22 → `nginx:1.27-alpine`), `docker/nginx.conf`, `.dockerignore`, `docker-compose.yml`, and `.github/workflows/build-container.yml` to publish multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/chadrothermel-dev/syseng-kpi-tracker`.
 

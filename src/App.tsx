@@ -1,12 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BulkCheckIn } from './components/BulkCheckIn';
-import { DataView } from './components/DataView';
-import { KpiExplorer } from './components/KpiExplorer';
-import { OverviewDashboard } from './components/OverviewDashboard';
-import { ProjectsView } from './components/ProjectsView';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { QuickLogModal } from './components/QuickLogModal';
-import { ReportsView } from './components/ReportsView';
 import { Sidebar, type NavTab } from './components/Sidebar';
+
+const OverviewDashboard = lazy(() =>
+  import('./components/OverviewDashboard').then((m) => ({ default: m.OverviewDashboard }))
+);
+const KpiExplorer = lazy(() =>
+  import('./components/KpiExplorer').then((m) => ({ default: m.KpiExplorer }))
+);
+const BulkCheckIn = lazy(() =>
+  import('./components/BulkCheckIn').then((m) => ({ default: m.BulkCheckIn }))
+);
+const ProjectsView = lazy(() =>
+  import('./components/ProjectsView').then((m) => ({ default: m.ProjectsView }))
+);
+const ReportsView = lazy(() =>
+  import('./components/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const DataView = lazy(() =>
+  import('./components/DataView').then((m) => ({ default: m.DataView }))
+);
 import type {
   AppData,
   KpiDefinition,
@@ -55,12 +68,14 @@ export function App() {
     saveAppData(data);
   }, [data, dbReady]);
 
-  // Keyboard shortcut: 'N' opens Quick Log modal when not typing in an input
+  // Keyboard shortcut: 'N' opens Quick Log modal when not typing in an input or inside a dialog
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (quickLogOpen || document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         setQuickLogKpiId(undefined);
@@ -69,7 +84,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [quickLogOpen]);
 
   const health = useMemo(
     () => calculateOverallHealth(data.kpis, data.entries),
@@ -115,6 +130,21 @@ export function App() {
     setData((prev) => ({ ...prev, kpis: [...prev.kpis, next] }));
   };
 
+  const handleUpdateKpi = (updated: KpiDefinition) => {
+    setData((prev) => ({
+      ...prev,
+      kpis: prev.kpis.map((k) => (k.id === updated.id ? updated : k)),
+    }));
+  };
+
+  const handleDeleteKpi = (kpiId: string) => {
+    setData((prev) => ({
+      ...prev,
+      kpis: prev.kpis.filter((k) => k.id !== kpiId),
+      entries: prev.entries.filter((e) => e.kpiId !== kpiId),
+    }));
+  };
+
   const handleAddProject = (project: Omit<SysEngProject, 'id'>) => {
     const next: SysEngProject = {
       ...project,
@@ -144,6 +174,13 @@ export function App() {
       id: `task-${Date.now()}`,
     };
     setData((prev) => ({ ...prev, tasks: [...prev.tasks, next] }));
+  };
+
+  const handleUpdateTask = (updated: SysEngTask) => {
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
+    }));
   };
 
   const handleToggleTaskStatus = (taskId: string) => {
@@ -181,49 +218,60 @@ export function App() {
 
       <main className="flex-1 overflow-y-auto p-5 md:p-8">
         <div className="mx-auto max-w-7xl">
-          {activeTab === 'overview' && (
-            <OverviewDashboard
-              data={data}
-              onQuickLogForKpi={(id) => openQuickLogFor(id)}
-              onNavigateToKpis={() => setActiveTab('kpis')}
-              onNavigateToProjects={() => setActiveTab('projects')}
-            />
-          )}
-          {activeTab === 'kpis' && (
-            <KpiExplorer
-              data={data}
-              onQuickLogForKpi={(id) => openQuickLogFor(id)}
-              onAddKpi={handleAddKpi}
-              onDeleteEntry={handleDeleteEntry}
-            />
-          )}
-          {activeTab === 'checkin' && (
-            <BulkCheckIn data={data} onSaveBulkEntries={handleBulkEntries} />
-          )}
-          {activeTab === 'projects' && (
-            <ProjectsView
-              data={data}
-              onAddProject={handleAddProject}
-              onUpdateProject={handleUpdateProject}
-              onDeleteProject={handleDeleteProject}
-              onAddTask={handleAddTask}
-              onToggleTaskStatus={handleToggleTaskStatus}
-              onDeleteTask={handleDeleteTask}
-            />
-          )}
-          {activeTab === 'reports' && <ReportsView data={data} />}
-          {activeTab === 'data' && (
-            <DataView
-              data={data}
-              dbPath={dbPath}
-              onImportJson={(next) => setData(next)}
-              onImportCsvEntries={(entries) =>
-                setData((prev) => ({ ...prev, entries: [...prev.entries, ...entries] }))
-              }
-              onResetDemo={() => setData(resetToSeedData())}
-              onClearAll={() => setData(clearAllEntriesAndProjects())}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="flex h-48 items-center justify-center text-sm text-slate-400">
+                Loading view...
+              </div>
+            }
+          >
+            {activeTab === 'overview' && (
+              <OverviewDashboard
+                data={data}
+                onQuickLogForKpi={(id) => openQuickLogFor(id)}
+                onNavigateToKpis={() => setActiveTab('kpis')}
+                onNavigateToProjects={() => setActiveTab('projects')}
+              />
+            )}
+            {activeTab === 'kpis' && (
+              <KpiExplorer
+                data={data}
+                onQuickLogForKpi={(id) => openQuickLogFor(id)}
+                onAddKpi={handleAddKpi}
+                onUpdateKpi={handleUpdateKpi}
+                onDeleteKpi={handleDeleteKpi}
+                onDeleteEntry={handleDeleteEntry}
+              />
+            )}
+            {activeTab === 'checkin' && (
+              <BulkCheckIn data={data} onSaveBulkEntries={handleBulkEntries} />
+            )}
+            {activeTab === 'projects' && (
+              <ProjectsView
+                data={data}
+                onAddProject={handleAddProject}
+                onUpdateProject={handleUpdateProject}
+                onDeleteProject={handleDeleteProject}
+                onAddTask={handleAddTask}
+                onUpdateTask={handleUpdateTask}
+                onToggleTaskStatus={handleToggleTaskStatus}
+                onDeleteTask={handleDeleteTask}
+              />
+            )}
+            {activeTab === 'reports' && <ReportsView data={data} />}
+            {activeTab === 'data' && (
+              <DataView
+                data={data}
+                dbPath={dbPath}
+                onImportJson={(next) => setData(next)}
+                onImportCsvEntries={(entries) =>
+                  setData((prev) => ({ ...prev, entries: [...prev.entries, ...entries] }))
+                }
+                onResetDemo={() => setData(resetToSeedData())}
+                onClearAll={() => setData(clearAllEntriesAndProjects())}
+              />
+            )}
+          </Suspense>
         </div>
       </main>
 

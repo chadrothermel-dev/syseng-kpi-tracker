@@ -1,7 +1,7 @@
 {
   "name": "syseng-kpi-tracker",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "SysEng KPI Studio — Systems Engineering & Project KPI Tracking Web & Desktop App",
   "main": "electron/main.cjs",
   "type": "module",

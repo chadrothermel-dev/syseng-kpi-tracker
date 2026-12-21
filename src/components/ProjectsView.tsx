@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Circle, Clock, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import type {
   AppData,
   ProjectStatus,
@@ -8,6 +8,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '../types/kpi';
+import { Modal } from './Modal';
 
 interface ProjectsViewProps {
   data: AppData;
@@ -15,6 +16,7 @@ interface ProjectsViewProps {
   onUpdateProject: (project: SysEngProject) => void;
   onDeleteProject: (projectId: string) => void;
   onAddTask: (task: Omit<SysEngTask, 'id'>) => void;
+  onUpdateTask: (task: SysEngTask) => void;
   onToggleTaskStatus: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
 }
@@ -39,11 +41,15 @@ export function ProjectsView({
   onUpdateProject,
   onDeleteProject,
   onAddTask,
+  onUpdateTask,
   onToggleTaskStatus,
   onDeleteTask,
 }: ProjectsViewProps) {
   const [showProjModal, setShowProjModal] = useState(false);
+  const [editingProject, setEditingProject] = useState<SysEngProject | null>(null);
+  const [confirmDeleteProjId, setConfirmDeleteProjId] = useState<string | null>(null);
   const [taskModalProjectId, setTaskModalProjectId] = useState<string | null>(null);
+  const [editingTask, setEditingTask] = useState<SysEngTask | null>(null);
 
   // Project form
   const [pName, setPName] = useState('');
@@ -52,6 +58,7 @@ export function ProjectsView({
   const [pOwner, setPOwner] = useState('Chad R.');
   const [pTargetDate, setPTargetDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [pBudget, setPBudget] = useState('80');
+  const [pActual, setPActual] = useState('0');
   const [pDesc, setPDesc] = useState('');
 
   // Task form
@@ -60,37 +67,106 @@ export function ProjectsView({
   const [tDue, setTDue] = useState(() => new Date().toISOString().slice(0, 10));
   const [tSaved, setTSaved] = useState('4');
 
-  const handleCreateProject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pName.trim()) return;
-    onAddProject({
-      name: pName.trim(),
-      category: pCategory.trim() || 'Infrastructure',
-      status: pStatus,
-      owner: pOwner.trim() || 'Owner',
-      targetDate: pTargetDate,
-      progress: pStatus === 'completed' ? 100 : 0,
-      budgetHours: Number(pBudget) || 40,
-      actualHours: 0,
-      description: pDesc.trim() || 'Systems Engineering initiative',
-    });
+  const openCreateProjectModal = () => {
+    setEditingProject(null);
     setPName('');
+    setPCategory('Cloud & Infra');
+    setPStatus('on-track');
+    setPOwner('Chad R.');
+    setPTargetDate(new Date().toISOString().slice(0, 10));
+    setPBudget('80');
+    setPActual('0');
     setPDesc('');
-    setShowProjModal(false);
+    setShowProjModal(true);
   };
 
-  const handleCreateTask = (e: React.FormEvent) => {
+  const openEditProjectModal = (proj: SysEngProject) => {
+    setEditingProject(proj);
+    setPName(proj.name);
+    setPCategory(proj.category);
+    setPStatus(proj.status);
+    setPOwner(proj.owner);
+    setPTargetDate(proj.targetDate);
+    setPBudget(String(proj.budgetHours));
+    setPActual(String(proj.actualHours));
+    setPDesc(proj.description);
+    setShowProjModal(true);
+  };
+
+  const handleSaveProject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pName.trim()) return;
+    if (editingProject) {
+      onUpdateProject({
+        ...editingProject,
+        name: pName.trim(),
+        category: pCategory.trim() || 'Infrastructure',
+        status: pStatus,
+        owner: pOwner.trim() || 'Owner',
+        targetDate: pTargetDate,
+        progress: pStatus === 'completed' ? 100 : editingProject.progress,
+        budgetHours: Math.max(0, Number(pBudget) || 0),
+        actualHours: Math.max(0, Number(pActual) || 0),
+        description: pDesc.trim() || 'Systems Engineering initiative',
+      });
+    } else {
+      onAddProject({
+        name: pName.trim(),
+        category: pCategory.trim() || 'Infrastructure',
+        status: pStatus,
+        owner: pOwner.trim() || 'Owner',
+        targetDate: pTargetDate,
+        progress: pStatus === 'completed' ? 100 : 0,
+        budgetHours: Math.max(0, Number(pBudget) || 40),
+        actualHours: Math.max(0, Number(pActual) || 0),
+        description: pDesc.trim() || 'Systems Engineering initiative',
+      });
+    }
+    setShowProjModal(false);
+    setEditingProject(null);
+  };
+
+  const openCreateTaskModal = (projectId: string) => {
+    setEditingTask(null);
+    setTTitle('');
+    setTPriority('medium');
+    setTDue(new Date().toISOString().slice(0, 10));
+    setTSaved('4');
+    setTaskModalProjectId(projectId);
+  };
+
+  const openEditTaskModal = (task: SysEngTask) => {
+    setEditingTask(task);
+    setTTitle(task.title);
+    setTPriority(task.priority);
+    setTDue(task.dueDate);
+    setTSaved(String(task.hoursSavedEstimate));
+    setTaskModalProjectId(task.projectId);
+  };
+
+  const handleSaveTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskModalProjectId || !tTitle.trim()) return;
-    onAddTask({
-      projectId: taskModalProjectId,
-      title: tTitle.trim(),
-      status: 'todo',
-      priority: tPriority,
-      dueDate: tDue,
-      hoursSavedEstimate: Number(tSaved) || 0,
-    });
+    if (editingTask) {
+      onUpdateTask({
+        ...editingTask,
+        title: tTitle.trim(),
+        priority: tPriority,
+        dueDate: tDue,
+        hoursSavedEstimate: Math.max(0, Number(tSaved) || 0),
+      });
+    } else {
+      onAddTask({
+        projectId: taskModalProjectId,
+        title: tTitle.trim(),
+        status: 'todo',
+        priority: tPriority,
+        dueDate: tDue,
+        hoursSavedEstimate: Math.max(0, Number(tSaved) || 0),
+      });
+    }
     setTTitle('');
+    setEditingTask(null);
     setTaskModalProjectId(null);
   };
 
@@ -113,7 +189,7 @@ export function ProjectsView({
           </p>
         </div>
         <button
-          onClick={() => setShowProjModal(true)}
+          onClick={openCreateProjectModal}
           className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
         >
           <Plus className="h-4 w-4" />
@@ -151,13 +227,49 @@ export function ProjectsView({
                     <h3 className="mt-2 text-lg font-semibold text-white">{proj.name}</h3>
                     <p className="mt-1 text-xs text-slate-400">{proj.description}</p>
                   </div>
-                  <button
-                    onClick={() => onDeleteProject(proj.id)}
-                    className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
-                    title="Delete project"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditProjectModal(proj)}
+                      className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-indigo-300"
+                      title="Edit project"
+                      aria-label="Edit project"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    {confirmDeleteProjId === proj.id ? (
+                      <div className="flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteProject(proj.id);
+                            setConfirmDeleteProjId(null);
+                          }}
+                          className="font-semibold text-rose-300 hover:text-rose-200"
+                        >
+                          Delete
+                        </button>
+                        <span className="text-slate-600">/</span>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteProjId(null)}
+                          className="text-slate-400 hover:text-slate-200"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteProjId(proj.id)}
+                        className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                        title="Delete project"
+                        aria-label="Delete project"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Progress + Status quick controls */}
@@ -218,7 +330,7 @@ export function ProjectsView({
                       Tasks
                     </span>
                     <button
-                      onClick={() => setTaskModalProjectId(proj.id)}
+                      onClick={() => openCreateTaskModal(proj.id)}
                       className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
                     >
                       + Add Task
@@ -261,9 +373,20 @@ export function ProjectsView({
                               </span>
                             )}
                             <button
+                              type="button"
+                              onClick={() => openEditTaskModal(task)}
+                              className="text-slate-500 hover:text-indigo-300"
+                              title="Edit task"
+                              aria-label="Edit task"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onDeleteTask(task.id)}
                               className="text-slate-500 hover:text-rose-400"
                               title="Delete task"
+                              aria-label="Delete task"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -279,20 +402,16 @@ export function ProjectsView({
         </div>
       )}
 
-      {/* New Project Modal */}
+      {/* Create / Edit Project Modal */}
       {showProjModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">New Systems Engineering Project</h2>
-              <button
-                onClick={() => setShowProjModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateProject} className="space-y-3.5">
+        <Modal
+          title={editingProject ? 'Edit Project' : 'New Systems Engineering Project'}
+          onClose={() => {
+            setShowProjModal(false);
+            setEditingProject(null);
+          }}
+        >
+            <form onSubmit={handleSaveProject} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Project Name</label>
                 <input
@@ -326,7 +445,7 @@ export function ProjectsView({
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">Owner</label>
                   <input
@@ -344,12 +463,25 @@ export function ProjectsView({
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"
                   />
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">Budget Hrs</label>
                   <input
                     type="number"
+                    min={0}
                     value={pBudget}
                     onChange={(e) => setPBudget(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Actual Hrs</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={pActual}
+                    onChange={(e) => setPActual(e.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                   />
                 </div>
@@ -366,7 +498,10 @@ export function ProjectsView({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowProjModal(false)}
+                  onClick={() => {
+                    setShowProjModal(false);
+                    setEditingProject(null);
+                  }}
                   className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300"
                 >
                   Cancel
@@ -375,28 +510,23 @@ export function ProjectsView({
                   type="submit"
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
                 >
-                  Create Project
+                  {editingProject ? 'Save Changes' : 'Create Project'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
-      {/* New Task Modal */}
+      {/* Create / Edit Task Modal */}
       {taskModalProjectId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">Add Project Task</h2>
-              <button
-                onClick={() => setTaskModalProjectId(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateTask} className="space-y-3.5">
+        <Modal
+          title={editingTask ? 'Edit Project Task' : 'Add Project Task'}
+          onClose={() => {
+            setTaskModalProjectId(null);
+            setEditingTask(null);
+          }}
+        >
+            <form onSubmit={handleSaveTask} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Task Title</label>
                 <input
@@ -445,7 +575,10 @@ export function ProjectsView({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setTaskModalProjectId(null)}
+                  onClick={() => {
+                    setTaskModalProjectId(null);
+                    setEditingTask(null);
+                  }}
                   className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300"
                 >
                   Cancel
@@ -454,12 +587,11 @@ export function ProjectsView({
                   type="submit"
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
                 >
-                  Add Task
+                  {editingTask ? 'Save Changes' : 'Add Task'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

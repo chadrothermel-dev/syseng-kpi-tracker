@@ -47,4 +47,55 @@ describe('exporters', () => {
     expect(res.entries[0].value).toBe(10);
     expect(res.skipped).toBe(1);
   });
+
+  it('supports RFC-4180 quoted commas, escaped quotes, multiline notes, and skips empty values or invalid dates', () => {
+    const data = createSeedData();
+    const csv = [
+      '"Date","KPI Name","Value","Note"',
+      '2026-12-20,"Deployment Frequency",12,"Release 1, ""hotfix""\nsecond line"',
+      '2026-12-20,Deployment Frequency,"",Empty value should skip',
+      '2026-02-31,Deployment Frequency,5,Invalid calendar date should skip',
+      '2026-04-31,Deployment Frequency,5,April 31 should skip',
+    ].join('\r\n');
+
+    const res = parseCsvImport(csv, data.kpis);
+    expect(res.entries.length).toBe(1);
+    expect(res.entries[0].value).toBe(12);
+    expect(res.entries[0].note).toBe('Release 1, "hotfix"\nsecond line');
+    expect(res.skipped).toBe(3);
+
+    const res2 = parseCsvImport('Date,KPI Name,Value\n2026-12-20,Deployment Frequency,12', data.kpis);
+    expect(res2.entries[0].id).not.toBe(res.entries[0].id);
+  });
+
+  it('neutralizes CSV formula injection in string cells while preserving negative numbers', () => {
+    const data = createSeedData();
+    const entries = [
+      {
+        id: 'e-formula',
+        kpiId: 'kpi-df',
+        value: -3,
+        date: '2026-12-20',
+        note: '=CMD("calc")',
+        createdAt: '2026-12-20T00:00:00Z',
+      },
+    ];
+    const csv = exportEntriesToCsv(data.kpis, entries, data.projects);
+    expect(csv).toContain(',-3,');
+    expect(csv).toContain(`"'=CMD(""calc"")"`);
+  });
+
+  it('escapes pipe characters in Markdown report tables', () => {
+    const data = createSeedData();
+    data.kpis[0] = { ...data.kpis[0], name: 'Deploy | Prod' };
+    data.projects[0] = { ...data.projects[0], name: 'Core | Infra', category: 'Net | Sec' };
+
+    const md = generateMarkdownReport(data, {
+      title: 'Pipe Escape Test',
+      executiveSummary: '',
+      pillars: ['dora'],
+    });
+    expect(md).toContain('| Deploy \\| Prod |');
+    expect(md).toContain('| Core \\| Infra | Net \\| Sec |');
+  });
 });

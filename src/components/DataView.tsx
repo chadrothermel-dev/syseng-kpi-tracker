@@ -21,6 +21,7 @@ export function DataView({
   onClearAll,
 }: DataViewProps) {
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'demo' | 'clear' | null>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
@@ -39,13 +40,21 @@ export function DataView({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as AppData;
+        const parsed = JSON.parse(String(reader.result)) as Partial<AppData>;
         if (!Array.isArray(parsed.kpis) || !Array.isArray(parsed.entries)) {
           setMessage('Invalid JSON backup file structure.');
           return;
         }
-        onImportJson(parsed);
-        setMessage(`Restored backup (${parsed.entries.length} entries, ${parsed.projects?.length ?? 0} projects).`);
+        const normalized: AppData = {
+          version: typeof parsed.version === 'number' ? parsed.version : 1,
+          kpis: parsed.kpis,
+          entries: parsed.entries,
+          projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+          lastUpdated: typeof parsed.lastUpdated === 'string' ? parsed.lastUpdated : new Date().toISOString(),
+        };
+        onImportJson(normalized);
+        setMessage(`Restored backup (${normalized.entries.length} entries, ${normalized.projects.length} projects).`);
       } catch {
         setMessage('Failed to parse JSON file.');
       }
@@ -147,27 +156,72 @@ export function DataView({
           <p className="mt-1 text-xs text-slate-400">
             Load the 8-week Systems Engineering sample dataset to explore charts, or clear entries and projects to start tracking your own environment from scratch.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button
-              onClick={() => {
-                onResetDemo();
-                setMessage('Loaded sample 8-week Systems Engineering KPI dataset.');
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-            >
-              <RefreshCw className="h-4 w-4 text-indigo-400" />
-              Load Sample Demo Data
-            </button>
-            <button
-              onClick={() => {
-                onClearAll();
-                setMessage('Cleared all entries and projects. Ready for fresh tracking.');
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
-            >
-              <Trash2 className="h-4 w-4" />
-              Clear Entries & Projects (Start Fresh)
-            </button>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {confirmAction === 'demo' ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-xs">
+                <span className="text-indigo-200">Replace current workspace with sample demo data?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDemo();
+                    setConfirmAction(null);
+                    setMessage('Loaded sample 8-week Systems Engineering KPI dataset.');
+                  }}
+                  className="rounded bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-500"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmAction('demo')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                <RefreshCw className="h-4 w-4 text-indigo-400" />
+                Load Sample Demo Data
+              </button>
+            )}
+
+            {confirmAction === 'clear' ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs">
+                <span className="text-rose-200">Delete all entries, projects, and tasks?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearAll();
+                    setConfirmAction(null);
+                    setMessage('Cleared all entries and projects. Ready for fresh tracking.');
+                  }}
+                  className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500"
+                >
+                  Confirm Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmAction('clear')}
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-4 w-4" />
+                Clear Entries & Projects (Start Fresh)
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -13,12 +13,15 @@ import {
 import type { AppData, KpiDefinition, KpiDirection, KpiPillar, RagStatus } from '../types/kpi';
 import { PILLAR_META } from '../types/kpi';
 import { formatKpiValue, getKpiStats } from '../utils/kpiMath';
+import { Modal } from './Modal';
 import { RagBadge } from './RagBadge';
 
 interface KpiExplorerProps {
   data: AppData;
   onQuickLogForKpi: (kpiId: string) => void;
   onAddKpi: (kpi: Omit<KpiDefinition, 'id'>) => void;
+  onUpdateKpi: (kpi: KpiDefinition) => void;
+  onDeleteKpi: (kpiId: string) => void;
   onDeleteEntry: (entryId: string) => void;
 }
 
@@ -26,22 +29,26 @@ export function KpiExplorer({
   data,
   onQuickLogForKpi,
   onAddKpi,
+  onUpdateKpi,
+  onDeleteKpi,
   onDeleteEntry,
 }: KpiExplorerProps) {
   const [pillarFilter, setPillarFilter] = useState<'all' | KpiPillar>('all');
   const [ragFilter, setRagFilter] = useState<'all' | RagStatus>('all');
   const [search, setSearch] = useState('');
   const [detailKpiId, setDetailKpiId] = useState<string | null>(null);
-  const [showNewModal, setShowNewModal] = useState(false);
+  const [confirmDeleteKpiId, setConfirmDeleteKpiId] = useState<string | null>(null);
+  const [showKpiModal, setShowKpiModal] = useState(false);
+  const [editingKpi, setEditingKpi] = useState<KpiDefinition | null>(null);
 
-  // New KPI form state
-  const [newName, setNewName] = useState('');
-  const [newPillar, setNewPillar] = useState<KpiPillar>('itil');
-  const [newUnit, setNewUnit] = useState('%');
-  const [newDirection, setNewDirection] = useState<KpiDirection>('higher-better');
-  const [newTarget, setNewTarget] = useState('95');
-  const [newWarn, setNewWarn] = useState('85');
-  const [newDesc, setNewDesc] = useState('');
+  // KPI form state (used for both create & edit)
+  const [formName, setFormName] = useState('');
+  const [formPillar, setFormPillar] = useState<KpiPillar>('itil');
+  const [formUnit, setFormUnit] = useState('%');
+  const [formDirection, setFormDirection] = useState<KpiDirection>('higher-better');
+  const [formTarget, setFormTarget] = useState('95');
+  const [formWarn, setFormWarn] = useState('85');
+  const [formDesc, setFormDesc] = useState('');
 
   const enrichedKpis = useMemo(() => {
     return data.kpis
@@ -60,30 +67,64 @@ export function KpiExplorer({
       });
   }, [data.kpis, data.entries, pillarFilter, ragFilter, search]);
 
-  const detailKpi = detailKpiId ? data.kpis.find((k) => k.id === detailKpiId) : null;
-  const detailStats = detailKpi ? getKpiStats(detailKpi, data.entries) : null;
+  const detailKpi = useMemo(
+    () => (detailKpiId ? (data.kpis.find((k) => k.id === detailKpiId) ?? null) : null),
+    [data.kpis, detailKpiId]
+  );
+  const detailStats = useMemo(
+    () => (detailKpi ? getKpiStats(detailKpi, data.entries) : null),
+    [detailKpi, data.entries]
+  );
   const detailEntries = useMemo(() => {
-    if (!detailKpi) return [];
+    if (!detailKpiId) return [];
     return data.entries
-      .filter((e) => e.kpiId === detailKpi.id)
+      .filter((e) => e.kpiId === detailKpiId)
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [data.entries, detailKpi]);
+  }, [data.entries, detailKpiId]);
 
-  const handleCreateKpi = (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingKpi(null);
+    setFormName('');
+    setFormPillar('itil');
+    setFormUnit('%');
+    setFormDirection('higher-better');
+    setFormTarget('95');
+    setFormWarn('85');
+    setFormDesc('');
+    setShowKpiModal(true);
+  };
+
+  const openEditModal = (kpi: KpiDefinition) => {
+    setEditingKpi(kpi);
+    setFormName(kpi.name);
+    setFormPillar(kpi.pillar);
+    setFormUnit(kpi.unit);
+    setFormDirection(kpi.direction);
+    setFormTarget(String(kpi.target));
+    setFormWarn(String(kpi.warningThreshold));
+    setFormDesc(kpi.description);
+    setShowKpiModal(true);
+  };
+
+  const handleSaveKpi = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    onAddKpi({
-      name: newName.trim(),
-      pillar: newPillar,
-      unit: newUnit.trim() || 'count',
-      direction: newDirection,
-      target: Number(newTarget) || 0,
-      warningThreshold: Number(newWarn) || 0,
-      description: newDesc.trim() || 'Custom Systems Engineering KPI',
-    });
-    setNewName('');
-    setNewDesc('');
-    setShowNewModal(false);
+    if (!formName.trim()) return;
+    const payload = {
+      name: formName.trim(),
+      pillar: formPillar,
+      unit: formUnit.trim() || 'count',
+      direction: formDirection,
+      target: Number(formTarget) || 0,
+      warningThreshold: Number(formWarn) || 0,
+      description: formDesc.trim() || 'Custom Systems Engineering KPI',
+    };
+    if (editingKpi) {
+      onUpdateKpi({ ...editingKpi, ...payload });
+    } else {
+      onAddKpi(payload);
+    }
+    setShowKpiModal(false);
+    setEditingKpi(null);
   };
 
   return (
@@ -96,7 +137,7 @@ export function KpiExplorer({
           </p>
         </div>
         <button
-          onClick={() => setShowNewModal(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-sm font-medium text-indigo-200 hover:bg-indigo-500/25"
         >
           <Plus className="h-4 w-4" />
@@ -144,8 +185,24 @@ export function KpiExplorer({
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {enrichedKpis.map(({ kpi, stats }) => (
+      {enrichedKpis.length === 0 ? (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-8 text-center">
+          <p className="text-sm text-slate-300">No KPIs match the current filters.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setPillarFilter('all');
+              setRagFilter('all');
+            }}
+            className="mt-3 rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-1.5 text-xs font-medium text-indigo-300 hover:bg-slate-800"
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {enrichedKpis.map(({ kpi, stats }) => (
           <div
             key={kpi.id}
             onClick={() => setDetailKpiId(kpi.id)}
@@ -226,30 +283,70 @@ export function KpiExplorer({
             </div>
           </div>
         ))}
-      </div>
+        </div>
+      )}
 
       {/* KPI Detail Modal */}
       {detailKpi && detailStats && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <RagBadge status={detailStats.rag} />
-                  <span className="text-xs text-slate-400">
-                    {PILLAR_META[detailKpi.pillar].label}
-                  </span>
-                </div>
-                <h2 className="mt-2 text-xl font-bold text-white">{detailKpi.name}</h2>
-                <p className="mt-1 text-sm text-slate-400">{detailKpi.description}</p>
+        <Modal
+          title={detailKpi.name}
+          subtitle={detailKpi.description}
+          maxWidthClass="max-w-2xl"
+          headerBadge={
+            <>
+              <RagBadge status={detailStats.rag} />
+              <span className="text-xs text-slate-400">
+                {PILLAR_META[detailKpi.pillar].label}
+              </span>
+            </>
+          }
+          onClose={() => {
+            setDetailKpiId(null);
+            setConfirmDeleteKpiId(null);
+          }}
+        >
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openEditModal(detailKpi)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            >
+              <Pencil className="h-3.5 w-3.5 text-indigo-400" />
+              Edit KPI
+            </button>
+            {confirmDeleteKpiId === detailKpi.id ? (
+              <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs">
+                <span className="text-rose-200">Delete KPI &amp; all its entries?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteKpi(detailKpi.id);
+                    setConfirmDeleteKpiId(null);
+                    setDetailKpiId(null);
+                  }}
+                  className="rounded bg-rose-600 px-2 py-0.5 font-semibold text-white hover:bg-rose-500"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteKpiId(null)}
+                  className="rounded border border-slate-700 px-2 py-0.5 text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
               </div>
+            ) : (
               <button
-                onClick={() => setDetailKpiId(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                type="button"
+                onClick={() => setConfirmDeleteKpiId(detailKpi.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
               >
-                <X className="h-5 w-5" />
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete KPI
               </button>
-            </div>
+            )}
+          </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
@@ -357,30 +454,25 @@ export function KpiExplorer({
                 </table>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
-      {/* New Custom KPI Modal */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">Create Custom KPI</h2>
-              <button
-                onClick={() => setShowNewModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateKpi} className="space-y-3.5">
+      {/* Create / Edit KPI Modal */}
+      {showKpiModal && (
+        <Modal
+          title={editingKpi ? 'Edit KPI Definition' : 'Create Custom KPI'}
+          onClose={() => {
+            setShowKpiModal(false);
+            setEditingKpi(null);
+          }}
+        >
+            <form onSubmit={handleSaveKpi} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">KPI Name</label>
                 <input
                   required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. Backup Restore Test Success Rate"
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
                 />
@@ -389,8 +481,8 @@ export function KpiExplorer({
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">Pillar</label>
                   <select
-                    value={newPillar}
-                    onChange={(e) => setNewPillar(e.target.value as KpiPillar)}
+                    value={formPillar}
+                    onChange={(e) => setFormPillar(e.target.value as KpiPillar)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                   >
                     {(['dora', 'sre', 'itil', 'project'] as KpiPillar[]).map((p) => (
@@ -403,8 +495,8 @@ export function KpiExplorer({
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">Unit</label>
                   <input
-                    value={newUnit}
-                    onChange={(e) => setNewUnit(e.target.value)}
+                    value={formUnit}
+                    onChange={(e) => setFormUnit(e.target.value)}
                     placeholder="%, hrs, min, count"
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                   />
@@ -414,8 +506,8 @@ export function KpiExplorer({
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">Direction</label>
                   <select
-                    value={newDirection}
-                    onChange={(e) => setNewDirection(e.target.value as KpiDirection)}
+                    value={formDirection}
+                    onChange={(e) => setFormDirection(e.target.value as KpiDirection)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"
                   >
                     <option value="higher-better">Higher is better</option>
@@ -428,8 +520,8 @@ export function KpiExplorer({
                     type="number"
                     step="any"
                     required
-                    value={newTarget}
-                    onChange={(e) => setNewTarget(e.target.value)}
+                    value={formTarget}
+                    onChange={(e) => setFormTarget(e.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                   />
                 </div>
@@ -439,8 +531,8 @@ export function KpiExplorer({
                     type="number"
                     step="any"
                     required
-                    value={newWarn}
-                    onChange={(e) => setNewWarn(e.target.value)}
+                    value={formWarn}
+                    onChange={(e) => setFormWarn(e.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                   />
                 </div>
@@ -449,8 +541,8 @@ export function KpiExplorer({
                 <label className="mb-1 block text-xs font-medium text-slate-300">Description</label>
                 <textarea
                   rows={2}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
+                  value={formDesc}
+                  onChange={(e) => setFormDesc(e.target.value)}
                   placeholder="How is this metric measured?"
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
                 />
@@ -458,7 +550,10 @@ export function KpiExplorer({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowNewModal(false)}
+                  onClick={() => {
+                    setShowKpiModal(false);
+                    setEditingKpi(null);
+                  }}
                   className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
                 >
                   Cancel
@@ -467,12 +562,11 @@ export function KpiExplorer({
                   type="submit"
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
                 >
-                  Create KPI
+                  {editingKpi ? 'Save Changes' : 'Create KPI'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -1,13 +1,27 @@
 import type { AppData, KpiDefinition, KpiEntry, KpiPillar, SysEngProject, SysEngTask } from '../types/kpi';
 import { PILLAR_META } from '../types/kpi';
-import { calculateDoraTier, calculateOverallHealth, formatKpiValue, getKpiStats } from './kpiMath';
+import {
+  calculateDoraTier,
+  calculateOverallHealth,
+  formatKpiValue,
+  getKpiStats,
+  getLocalDateString,
+} from './kpiMath';
 
 function escapeCsvCell(value: string | number | undefined | null): string {
-  const str = value === undefined || value === null ? '' : String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  let str = value === undefined || value === null ? '' : String(value);
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+function escapeMarkdownCell(value: string | number | undefined | null): string {
+  const str = value === undefined || value === null ? '' : String(value);
+  return str.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 }
 
 /**
@@ -151,7 +165,7 @@ export function generateMarkdownReport(data: AppData, options: MarkdownReportOpt
 
   const lines: string[] = [];
   lines.push(`# ${options.title}`);
-  lines.push(`_Generated: ${new Date().toISOString().slice(0, 10)}_`);
+  lines.push(`_Generated: ${getLocalDateString()}_`);
   if (options.dateFrom || options.dateTo) {
     lines.push(`_Reporting Window: ${options.dateFrom || 'Start'} to ${options.dateTo || 'Present'}_`);
   }
@@ -177,7 +191,7 @@ export function generateMarkdownReport(data: AppData, options: MarkdownReportOpt
     const statusLabel =
       s.rag === 'green' ? 'GREEN' : s.rag === 'amber' ? 'AMBER' : s.rag === 'red' ? 'RED' : 'NO DATA';
     lines.push(
-      `| ${kpi.name} | ${PILLAR_META[kpi.pillar].shortLabel} | ${formatKpiValue(s.latest, kpi.unit)} | ${formatKpiValue(kpi.target, kpi.unit)} | ${formatKpiValue(s.p50, kpi.unit)} | ${statusLabel} |`
+      `| ${escapeMarkdownCell(kpi.name)} | ${escapeMarkdownCell(PILLAR_META[kpi.pillar].shortLabel)} | ${escapeMarkdownCell(formatKpiValue(s.latest, kpi.unit))} | ${escapeMarkdownCell(formatKpiValue(kpi.target, kpi.unit))} | ${escapeMarkdownCell(formatKpiValue(s.p50, kpi.unit))} | ${statusLabel} |`
     );
   }
   lines.push('');
@@ -187,7 +201,7 @@ export function generateMarkdownReport(data: AppData, options: MarkdownReportOpt
   lines.push('| :--- | :--- | :--- | :--- | :--- | :--- |');
   for (const p of data.projects) {
     lines.push(
-      `| ${p.name} | ${p.category} | ${p.status.toUpperCase()} | ${p.progress}% | ${p.targetDate} | ${p.actualHours}/${p.budgetHours}h |`
+      `| ${escapeMarkdownCell(p.name)} | ${escapeMarkdownCell(p.category)} | ${escapeMarkdownCell(p.status.toUpperCase())} | ${p.progress}% | ${escapeMarkdownCell(p.targetDate)} | ${p.actualHours}/${p.budgetHours}h |`
     );
   }
   lines.push('');
@@ -195,53 +209,119 @@ export function generateMarkdownReport(data: AppData, options: MarkdownReportOpt
   return lines.join('\n');
 }
 
+function parseCsvRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (csvText[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && csvText[i + 1] === '\n') {
+        i++;
+      }
+      row.push(cell);
+      if (row.some((c) => c.trim() !== '')) {
+        rows.push(row);
+      }
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    if (row.some((c) => c.trim() !== '')) {
+      rows.push(row);
+    }
+  }
+
+  return rows;
+}
+
+function isValidIsoDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function generateImportId(index: number): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return `imp-${globalThis.crypto.randomUUID()}`;
+  }
+  return `imp-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /**
- * Parses a CSV string into KpiEntry objects matched by KPI ID or Name.
+ * Parses an RFC-4180 CSV string into KpiEntry objects matched by KPI ID or Name.
  */
 export function parseCsvImport(
   csvText: string,
   kpis: KpiDefinition[]
 ): { entries: KpiEntry[]; skipped: number } {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return { entries: [], skipped: 0 };
+  const rows = parseCsvRows(csvText);
+  if (rows.length < 2) return { entries: [], skipped: 0 };
 
-  const headers = lines[0].split(',').map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ''));
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
   const dateIdx = headers.findIndex((h) => h.includes('date'));
   const valIdx = headers.findIndex((h) => h === 'value' || h.includes('actual'));
   const kpiIdx = headers.findIndex((h) => h.includes('kpi') || h.includes('metric') || h.includes('name'));
   const noteIdx = headers.findIndex((h) => h.includes('note'));
 
   if (dateIdx === -1 || valIdx === -1 || kpiIdx === -1) {
-    return { entries: [], skipped: lines.length - 1 };
+    return { entries: [], skipped: rows.length - 1 };
   }
 
   const entries: KpiEntry[] = [];
   let skipped = 0;
 
-  for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+  for (let i = 1; i < rows.length; i++) {
+    const cols = rows[i].map((c) => c.trim());
     const rawKpi = cols[kpiIdx] ?? '';
-    const rawVal = Number(cols[valIdx]);
+    const rawValStr = cols[valIdx] ?? '';
+    const rawVal = Number(rawValStr);
     const rawDate = cols[dateIdx] ?? '';
 
     const matchedKpi = kpis.find(
       (k) => k.id.toLowerCase() === rawKpi.toLowerCase() || k.name.toLowerCase() === rawKpi.toLowerCase()
     );
 
-    if (!matchedKpi || Number.isNaN(rawVal) || !/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    if (!matchedKpi || rawValStr === '' || !Number.isFinite(rawVal) || !isValidIsoDate(rawDate)) {
       skipped++;
       continue;
     }
 
+    const noteVal = noteIdx !== -1 ? cols[noteIdx] : '';
     entries.push({
-      id: `imp-${Date.now()}-${i}`,
+      id: generateImportId(i),
       kpiId: matchedKpi.id,
       value: rawVal,
       date: rawDate,
-      note: noteIdx !== -1 ? cols[noteIdx] || undefined : undefined,
+      note: noteVal || undefined,
       createdAt: new Date().toISOString(),
     });
   }

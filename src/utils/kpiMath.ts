@@ -84,10 +84,20 @@ export function getKpiStats(kpi: KpiDefinition, allEntries: KpiEntry[]): KpiStat
 
   let attainmentPct = 0;
   if (kpi.direction === 'higher-better') {
-    attainmentPct = kpi.target > 0 ? Math.min(120, Math.max(0, (latest / kpi.target) * 100)) : 100;
+    if (kpi.target > 0) {
+      attainmentPct = Math.min(120, Math.max(0, (latest / kpi.target) * 100));
+    } else {
+      attainmentPct = latest >= kpi.target ? 100 : 0;
+    }
+  } else if (latest <= kpi.target) {
+    attainmentPct = 100;
+  } else if (kpi.target > 0) {
+    attainmentPct = Math.min(120, Math.max(0, (kpi.target / latest) * 100));
+  } else if (kpi.warningThreshold > 0) {
+    // When target is 0 (e.g. zero incidents/vulnerabilities), scale smoothly against warningThreshold.
+    attainmentPct = Math.min(99, Math.max(0, (1 - latest / (kpi.warningThreshold * 2)) * 100));
   } else {
-    attainmentPct =
-      latest <= 0 ? 100 : Math.min(120, Math.max(0, (kpi.target / latest) * 100));
+    attainmentPct = 0;
   }
 
   const isPositiveTrend =
@@ -239,4 +249,14 @@ export function formatKpiValue(value: number | null, unit: string): string {
   if (unit === '%' || unit === '/wk') return `${formatted}${unit}`;
   if (unit === '$') return `$${formatted}`;
   return `${formatted} ${unit}`;
+}
+
+/**
+ * Returns a YYYY-MM-DD date string in the user's local timezone.
+ */
+export function getLocalDateString(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }

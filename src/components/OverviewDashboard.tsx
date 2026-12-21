@@ -175,9 +175,10 @@ export function OverviewDashboard({
           </div>
         </div>
 
-        <div
+        <button
+          type="button"
           onClick={onNavigateToProjects}
-          className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900/70 p-5 transition hover:border-slate-700"
+          className="cursor-pointer rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-left transition hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>ACTIVE PROJECTS</span>
@@ -194,7 +195,7 @@ export function OverviewDashboard({
               <span className="text-emerald-300">All active projects on track</span>
             )}
           </p>
-        </div>
+        </button>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
@@ -371,10 +372,11 @@ export function OverviewDashboard({
                 </div>
               ))}
               {atRiskProjects.map((proj) => (
-                <div
+                <button
+                  type="button"
                   key={proj.id}
                   onClick={onNavigateToProjects}
-                  className="flex cursor-pointer items-center justify-between rounded-lg border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5 hover:bg-amber-500/10"
+                  className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5 text-left hover:bg-amber-500/10 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
                   <div>
                     <div className="text-sm font-medium text-white">{proj.name}</div>
@@ -385,7 +387,7 @@ export function OverviewDashboard({
                   <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300 uppercase">
                     {proj.status}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}

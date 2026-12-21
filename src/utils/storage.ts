@@ -19,6 +19,19 @@ export function isDesktopDbAvailable(): boolean {
   return typeof window !== 'undefined' && Boolean(window.sysengDb);
 }
 
+let pendingDbSave: Promise<void> = Promise.resolve();
+
+function normalizeAppData(parsed: AppData): AppData {
+  return {
+    version: typeof parsed.version === 'number' ? parsed.version : 1,
+    kpis: Array.isArray(parsed.kpis) ? parsed.kpis : [],
+    entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+    projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+    lastUpdated: typeof parsed.lastUpdated === 'string' ? parsed.lastUpdated : new Date().toISOString(),
+  };
+}
+
 export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -33,7 +46,7 @@ export function loadAppData(): AppData {
     if (!parsed || !Array.isArray(parsed.kpis) || !Array.isArray(parsed.entries)) {
       return createSeedData();
     }
-    return parsed;
+    return normalizeAppData(parsed);
   } catch {
     return createSeedData();
   }
@@ -44,7 +57,7 @@ export async function loadAppDataAsync(): Promise<AppData> {
     try {
       const dbData = await window.sysengDb.loadData();
       if (dbData && Array.isArray(dbData.kpis)) {
-        return dbData;
+        return normalizeAppData(dbData);
       }
       const seeded = createSeedData();
       await window.sysengDb.saveData(seeded);
@@ -63,9 +76,12 @@ export function saveAppData(data: AppData): void {
   };
 
   if (window.sysengDb) {
-    window.sysengDb.saveData(next).catch((err) => {
-      console.error('Failed to save KPI data to SQLite DB:', err);
-    });
+    const db = window.sysengDb;
+    pendingDbSave = pendingDbSave
+      .then(() => db.saveData(next))
+      .catch((err) => {
+        console.error('Failed to save KPI data to SQLite DB:', err);
+      });
     return;
   }
 

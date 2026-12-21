@@ -24,7 +24,7 @@ interface ReportsViewProps {
 export function ReportsView({ data }: ReportsViewProps) {
   const [title, setTitle] = useState('Systems Engineering & Infrastructure KPI Report');
   const [summary, setSummary] = useState(
-    'Strong delivery momentum across DORA and SRE reliability targets. Cribl ingestion filtering and automated patching improved operational efficiency.'
+    'Executive summary of systems engineering KPIs, reliability targets, and project delivery.'
   );
   const [selectedPillars, setSelectedPillars] = useState<KpiPillar[]>([
     'dora',
@@ -64,7 +64,10 @@ export function ReportsView({ data }: ReportsViewProps) {
     [data.kpis, filteredEntries]
   );
 
-  const stamp = new Date().toISOString().slice(0, 10);
+  const [stamp] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
 
   const handleExportMarkdown = () => {
     const md = generateMarkdownReport(data, {
@@ -100,7 +103,8 @@ export function ReportsView({ data }: ReportsViewProps) {
             </button>
             <button
               onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              disabled={selectedPillars.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <FileText className="h-4 w-4 text-indigo-400" />
               Export Markdown
@@ -121,7 +125,8 @@ export function ReportsView({ data }: ReportsViewProps) {
                 'text/csv;charset=utf-8'
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500/50"
+            disabled={selectedPillars.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500/50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
             KPI Scorecard (.csv)
@@ -134,7 +139,8 @@ export function ReportsView({ data }: ReportsViewProps) {
                 'text/csv;charset=utf-8'
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500/50"
+            disabled={selectedPillars.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500/50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5 text-sky-400" />
             Raw Observations (.csv)

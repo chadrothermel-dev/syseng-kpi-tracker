@@ -4,6 +4,13 @@ const initSqlJs = require('sql.js');
 
 let dbInstance = null;
 let dbFilePath = null;
+let dbQueue = Promise.resolve();
+
+function enqueueDbOp(op) {
+  const run = dbQueue.then(op, op);
+  dbQueue = run.catch(() => {});
+  return run;
+}
 
 async function getDb(userDataDir) {
   if (dbInstance) return dbInstance;
@@ -14,8 +21,19 @@ async function getDb(userDataDir) {
   const SQL = await initSqlJs({ wasmBinary });
 
   if (fs.existsSync(dbFilePath)) {
-    const fileBuffer = fs.readFileSync(dbFilePath);
-    dbInstance = new SQL.Database(fileBuffer);
+    try {
+      const fileBuffer = fs.readFileSync(dbFilePath);
+      dbInstance = new SQL.Database(fileBuffer);
+    } catch (err) {
+      console.error('Failed to open existing SQLite DB, backing up and reinitializing:', err);
+      const backupPath = `${dbFilePath}.corrupt.${Date.now()}`;
+      try {
+        fs.renameSync(dbFilePath, backupPath);
+      } catch (backupErr) {
+        console.error('Failed to back up corrupted DB file:', backupErr);
+      }
+      dbInstance = new SQL.Database();
+    }
   } else {
     dbInstance = new SQL.Database();
   }
@@ -78,7 +96,9 @@ function persistDb() {
   const dir = path.dirname(dbFilePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   const data = dbInstance.export();
-  fs.writeFileSync(dbFilePath, Buffer.from(data));
+  const tmpPath = `${dbFilePath}.tmp`;
+  fs.writeFileSync(tmpPath, Buffer.from(data));
+  fs.renameSync(tmpPath, dbFilePath);
 }
 
 function queryAll(db, sql) {
@@ -92,7 +112,8 @@ function queryAll(db, sql) {
 }
 
 async function loadData(userDataDir) {
-  const db = await getDb(userDataDir);
+  return enqueueDbOp(async () => {
+    const db = await getDb(userDataDir);
   const metaRows = queryAll(db, 'SELECT key, value FROM app_meta');
   const meta = Object.fromEntries(metaRows.map((r) => [r.key, r.value]));
 
@@ -147,18 +168,20 @@ async function loadData(userDataDir) {
     completedAt: r.completed_at || undefined,
   }));
 
-  return {
-    version: Number(meta.version || 1),
-    kpis,
-    entries,
-    projects,
-    tasks,
-    lastUpdated: meta.last_updated || new Date().toISOString(),
-  };
+    return {
+      version: Number(meta.version || 1),
+      kpis,
+      entries,
+      projects,
+      tasks,
+      lastUpdated: meta.last_updated || new Date().toISOString(),
+    };
+  });
 }
 
 async function saveData(userDataDir, data) {
-  const db = await getDb(userDataDir);
+  return enqueueDbOp(async () => {
+    const db = await getDb(userDataDir);
   db.run('BEGIN TRANSACTION');
   try {
     db.run('DELETE FROM kpis');
@@ -244,12 +267,13 @@ async function saveData(userDataDir, data) {
     metaStmt.run(['last_updated', data.lastUpdated || new Date().toISOString()]);
     metaStmt.free();
 
-    db.run('COMMIT');
-    persistDb();
-  } catch (err) {
-    db.run('ROLLBACK');
-    throw err;
-  }
+      db.run('COMMIT');
+      persistDb();
+    } catch (err) {
+      db.run('ROLLBACK');
+      throw err;
+    }
+  });
 }
 
 function getDbPath(userDataDir) {

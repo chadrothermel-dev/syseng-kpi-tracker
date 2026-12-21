@@ -7,7 +7,9 @@ import {
   evaluateRagStatus,
   formatKpiValue,
   getKpiStats,
+  getLocalDateString,
 } from './kpiMath';
+import type { KpiDefinition, KpiEntry } from '../types/kpi';
 
 describe('kpiMath', () => {
   it('evaluates RAG status for higher-better and lower-better KPIs', () => {
@@ -59,5 +61,41 @@ describe('kpiMath', () => {
     expect(formatKpiValue(99.95, '%')).toBe('99.95%');
     expect(formatKpiValue(36, 'min')).toBe('36 min');
     expect(formatKpiValue(null, '%')).toBe('—');
+  });
+
+  it('handles zero and negative targets in attainmentPct and local date formatting', () => {
+    const zeroTargetLower: KpiDefinition = {
+      id: 'kpi-sev1',
+      name: 'Sev-1 Incidents',
+      pillar: 'sre',
+      description: 'Monthly Sev-1 incidents',
+      unit: 'count',
+      direction: 'lower-better',
+      target: 0,
+      warningThreshold: 2,
+    };
+    const mkEntry = (value: number): KpiEntry => ({
+      id: `e-${value}`,
+      kpiId: 'kpi-sev1',
+      value,
+      date: '2026-12-20',
+      createdAt: '2026-12-20T00:00:00Z',
+    });
+
+    expect(getKpiStats(zeroTargetLower, [mkEntry(0)]).attainmentPct).toBe(100);
+    expect(getKpiStats(zeroTargetLower, [mkEntry(1)]).attainmentPct).toBe(75);
+    expect(getKpiStats(zeroTargetLower, [mkEntry(4)]).attainmentPct).toBe(0);
+
+    const zeroTargetHigher: KpiDefinition = {
+      ...zeroTargetLower,
+      id: 'kpi-net',
+      direction: 'higher-better',
+      target: 0,
+      warningThreshold: -5,
+    };
+    expect(getKpiStats({ ...zeroTargetHigher }, [{ ...mkEntry(-2), kpiId: 'kpi-net' }]).attainmentPct).toBe(0);
+    expect(getKpiStats({ ...zeroTargetHigher }, [{ ...mkEntry(0), kpiId: 'kpi-net' }]).attainmentPct).toBe(100);
+
+    expect(getLocalDateString(new Date(2026, 0, 5))).toBe('2026-01-05');
   });
 });
