@@ -1,4 +1,13 @@
-import type { AppData, KpiDefinition, KpiEntry, KpiPillar, SysEngProject, SysEngTask } from '../types/kpi';
+import type {
+  AppData,
+  KpiDefinition,
+  KpiEntry,
+  KpiPillar,
+  ProjectStatus,
+  RagStatus,
+  SysEngProject,
+  SysEngTask,
+} from '../types/kpi';
 import { PILLAR_META } from '../types/kpi';
 import {
   calculateDoraTier,
@@ -342,4 +351,213 @@ export function downloadFile(content: string, filename: string, mimeType: string
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+export interface DashboardExportFilter {
+  pillar?: 'all' | KpiPillar;
+  rag?: 'all' | RagStatus;
+  projectStatus?: 'all' | ProjectStatus;
+}
+
+function escapeHtml(value: string | number | undefined | null): string {
+  const str = value === undefined || value === null ? '' : String(value);
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function filterDashboardItems(data: AppData, filters: DashboardExportFilter = {}) {
+  const pillar = filters.pillar ?? 'all';
+  const rag = filters.rag ?? 'all';
+  const projectStatus = filters.projectStatus ?? 'all';
+
+  const kpis = data.kpis
+    .map((kpi) => ({ kpi, stats: getKpiStats(kpi, data.entries) }))
+    .filter(({ kpi, stats }) => {
+      if (pillar !== 'all' && kpi.pillar !== pillar) return false;
+      if (rag !== 'all' && stats.rag !== rag) return false;
+      return true;
+    });
+
+  const projects = data.projects.filter(
+    (p) => projectStatus === 'all' || p.status === projectStatus
+  );
+
+  return { kpis, projects };
+}
+
+/**
+ * Generates a concise plain-text / Markdown status summary for pasting into Teams, Slack, or email.
+ */
+export function generateShareableStatusText(
+  data: AppData,
+  filters: DashboardExportFilter = {}
+): string {
+  const dateStr = getLocalDateString();
+  const health = calculateOverallHealth(data.kpis, data.entries);
+  const dora = calculateDoraTier(data.kpis, data.entries);
+  const { kpis, projects } = filterDashboardItems(data, filters);
+
+  const totalTasks = data.tasks.length;
+  const doneTasks = data.tasks.filter((t) => t.status === 'done').length;
+
+  const lines: string[] = [
+    `SysEng KPI Studio — Status Snapshot (${dateStr})`,
+    `Health Score: ${health.score}/100 (${health.green} Green, ${health.amber} Amber, ${health.red} Red) | DORA Tier: ${dora.tier}`,
+    `Projects: ${projects.length} shown | Tasks Completed: ${doneTasks}/${totalTasks}`,
+    '',
+    'KPI Status:',
+  ];
+
+  for (const { kpi, stats } of kpis) {
+    const ragLabel = stats.rag === 'none' ? 'NO DATA' : stats.rag.toUpperCase();
+    lines.push(
+      `- [${ragLabel}] ${kpi.name}: ${formatKpiValue(stats.latest, kpi.unit)} (Target: ${formatKpiValue(kpi.target, kpi.unit)})`
+    );
+  }
+
+  lines.push('', 'Project Status:');
+  for (const p of projects) {
+    const pTasks = data.tasks.filter((t) => t.projectId === p.id);
+    const pDone = pTasks.filter((t) => t.status === 'done').length;
+    lines.push(
+      `- [${p.status.toUpperCase()}] ${p.name} — ${p.progress}% (${pDone}/${pTasks.length} tasks, ${p.actualHours}/${p.budgetHours}h, Due ${p.targetDate})`
+    );
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Generates a self-contained HTML snapshot of the Detailed Status Dashboard for offline sharing.
+ */
+export function generateDashboardHtmlSnapshot(
+  data: AppData,
+  filters: DashboardExportFilter = {}
+): string {
+  const dateStr = getLocalDateString();
+  const health = calculateOverallHealth(data.kpis, data.entries);
+  const dora = calculateDoraTier(data.kpis, data.entries);
+  const { kpis, projects } = filterDashboardItems(data, filters);
+
+  const totalTasks = data.tasks.length;
+  const doneTasks = data.tasks.filter((t) => t.status === 'done').length;
+  const totalBudget = projects.reduce((acc, p) => acc + p.budgetHours, 0);
+  const totalActual = projects.reduce((acc, p) => acc + p.actualHours, 0);
+
+  const ragColors: Record<RagStatus, string> = {
+    green: 'background:#065f46;color:#a7f3d0;',
+    amber: 'background:#78350f;color:#fde68a;',
+    red: 'background:#881337;color:#fecdd3;',
+    none: 'background:#334155;color:#cbd5e1;',
+  };
+  const projColors: Record<ProjectStatus, string> = {
+    'on-track': 'background:#065f46;color:#a7f3d0;',
+    'at-risk': 'background:#78350f;color:#fde68a;',
+    delayed: 'background:#881337;color:#fecdd3;',
+    completed: 'background:#312e81;color:#c7d2fe;',
+  };
+
+  const kpiRows = kpis
+    .map(({ kpi, stats }) => {
+      const ragText = stats.rag === 'none' ? 'NO DATA' : stats.rag.toUpperCase();
+      const deltaStr =
+        stats.delta !== null
+          ? `${stats.delta >= 0 ? '+' : ''}${Number(stats.delta.toFixed(2))}`
+          : '—';
+      return `<tr>
+        <td><strong>${escapeHtml(kpi.name)}</strong><div class="sub">${escapeHtml(PILLAR_META[kpi.pillar].shortLabel)}</div></td>
+        <td><strong>${escapeHtml(formatKpiValue(stats.latest, kpi.unit))}</strong></td>
+        <td>${escapeHtml(formatKpiValue(kpi.target, kpi.unit))}</td>
+        <td>${escapeHtml(formatKpiValue(stats.p50, kpi.unit))}</td>
+        <td>${escapeHtml(deltaStr)}</td>
+        <td><span class="pill" style="${ragColors[stats.rag]}">${ragText}</span></td>
+        <td>${escapeHtml(stats.latestDate ?? '—')}</td>
+      </tr>`;
+    })
+    .join('\n');
+
+  const projectCards = projects
+    .map((p) => {
+      const pTasks = data.tasks.filter((t) => t.projectId === p.id);
+      const pDone = pTasks.filter((t) => t.status === 'done').length;
+      const pBlocked = pTasks.filter((t) => t.status === 'blocked').length;
+      const savedHrs = pTasks
+        .filter((t) => t.status === 'done')
+        .reduce((acc, t) => acc + (t.hoursSavedEstimate || 0), 0);
+      return `<div class="card">
+        <div class="card-head">
+          <div>
+            <div class="sub">${escapeHtml(p.category)} · Owner: ${escapeHtml(p.owner)}</div>
+            <h3>${escapeHtml(p.name)}</h3>
+          </div>
+          <span class="pill" style="${projColors[p.status]}">${escapeHtml(p.status.replace('-', ' ').toUpperCase())}</span>
+        </div>
+        <p class="desc">${escapeHtml(p.description)}</p>
+        <div class="bar-wrap"><div class="bar" style="width:${Math.min(100, Math.max(0, p.progress))}%"></div></div>
+        <div class="meta">
+          <span>Progress: <strong>${p.progress}%</strong></span>
+          <span>Tasks: <strong>${pDone}/${pTasks.length}</strong>${pBlocked > 0 ? ` (${pBlocked} blocked)` : ''}</span>
+          <span>Hours: <strong>${p.actualHours}/${p.budgetHours}h</strong></span>
+          <span>Due: <strong>${escapeHtml(p.targetDate)}</strong></span>
+          ${savedHrs > 0 ? `<span>Saved: <strong>+${savedHrs}h</strong></span>` : ''}
+        </div>
+      </div>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SysEng KPI Studio — Status Dashboard (${escapeHtml(dateStr)})</title>
+<style>
+  body{margin:0;padding:32px;background:#020617;color:#e2e8f0;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5}
+  .wrap{max-width:1120px;margin:0 auto}
+  h1{margin:0;font-size:24px;color:#fff}
+  h2{margin:28px 0 12px;font-size:16px;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8}
+  h3{margin:4px 0 0;font-size:16px;color:#fff}
+  .sub{font-size:12px;color:#94a3b8}
+  .desc{font-size:13px;color:#cbd5e1;margin:8px 0 12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:18px}
+  .stat,.card{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:16px}
+  .stat-val{font-size:26px;font-weight:700;color:#fff;margin-top:4px}
+  table{width:100%;border-collapse:collapse;background:#0f172a;border:1px solid #1e293b;border-radius:12px;overflow:hidden;font-size:13px}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #1e293b}
+  th{background:#020617;color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .bar-wrap{height:7px;background:#1e293b;border-radius:999px;overflow:hidden;margin-bottom:10px}
+  .bar{height:100%;background:#6366f1}
+  .meta{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#94a3b8}
+  @media print{body{background:#fff;color:#0f172a;padding:0}.stat,.card,table{background:#fff;border-color:#cbd5e1}th{background:#f8fafc;color:#334155}h1,h3,.stat-val,td strong{color:#0f172a}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <h1>SysEng KPI Studio — Detailed Status Dashboard</h1>
+      <span class="sub">Snapshot generated ${escapeHtml(dateStr)}</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="sub">PORTFOLIO HEALTH</div><div class="stat-val">${health.score} / 100</div><div class="sub">${health.green} Green · ${health.amber} Amber · ${health.red} Red</div></div>
+      <div class="stat"><div class="sub">DORA DELIVERY TIER</div><div class="stat-val">${escapeHtml(dora.tier)}</div><div class="sub">DF: ${escapeHtml(formatKpiValue(dora.dfValue, '/wk'))} · MTTR: ${escapeHtml(formatKpiValue(dora.mttrValue, 'min'))}</div></div>
+      <div class="stat"><div class="sub">PROJECTS & TASKS</div><div class="stat-val">${projects.length} Projects</div><div class="sub">${doneTasks}/${totalTasks} tasks completed</div></div>
+      <div class="stat"><div class="sub">HOURS UTILIZATION</div><div class="stat-val">${totalActual} / ${totalBudget}h</div><div class="sub">${totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0}% of budgeted hours</div></div>
+    </div>
+    <h2>KPI Status Matrix (${kpis.length})</h2>
+    <table>
+      <thead><tr><th>KPI</th><th>Latest</th><th>Target</th><th>p50</th><th>Delta</th><th>Status</th><th>Last Logged</th></tr></thead>
+      <tbody>${kpiRows || '<tr><td colspan="7" class="sub">No KPIs match the active filter.</td></tr>'}</tbody>
+    </table>
+    <h2>Projects & Tasks Status (${projects.length})</h2>
+    <div class="grid">${projectCards || '<div class="card sub">No projects match the active filter.</div>'}</div>
+  </div>
+</body>
+</html>`;
 }

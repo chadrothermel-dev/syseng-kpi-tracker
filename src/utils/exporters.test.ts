@@ -4,7 +4,9 @@ import {
   exportEntriesToCsv,
   exportProjectsToCsv,
   exportSummaryToCsv,
+  generateDashboardHtmlSnapshot,
   generateMarkdownReport,
+  generateShareableStatusText,
   parseCsvImport,
 } from './exporters';
 
@@ -97,5 +99,20 @@ describe('exporters', () => {
     });
     expect(md).toContain('| Deploy \\| Prod |');
     expect(md).toContain('| Core \\| Infra | Net \\| Sec |');
+  });
+
+  it('generates shareable status text and escaped HTML dashboard snapshot', () => {
+    const data = createSeedData();
+    data.projects[0] = { ...data.projects[0], name: 'Azure <Hub>' };
+
+    const text = generateShareableStatusText(data, { pillar: 'dora' });
+    expect(text).toContain('SysEng KPI Studio — Status Snapshot');
+    expect(text).toContain('Deployment Frequency');
+    expect(text).toContain('Azure <Hub>');
+
+    const html = generateDashboardHtmlSnapshot(data, { pillar: 'dora' });
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('Azure &lt;Hub&gt;');
+    expect(html).not.toContain('Azure <Hub>');
   });
 });

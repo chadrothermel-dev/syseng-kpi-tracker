@@ -5,6 +5,9 @@ import { Sidebar, type NavTab } from './components/Sidebar';
 const OverviewDashboard = lazy(() =>
   import('./components/OverviewDashboard').then((m) => ({ default: m.OverviewDashboard }))
 );
+const StatusDashboard = lazy(() =>
+  import('./components/StatusDashboard').then((m) => ({ default: m.StatusDashboard }))
+);
 const KpiExplorer = lazy(() =>
   import('./components/KpiExplorer').then((m) => ({ default: m.KpiExplorer }))
 );
@@ -231,6 +234,14 @@ export function App() {
                 onQuickLogForKpi={(id) => openQuickLogFor(id)}
                 onNavigateToKpis={() => setActiveTab('kpis')}
                 onNavigateToProjects={() => setActiveTab('projects')}
+              />
+            )}
+            {activeTab === 'status' && (
+              <StatusDashboard
+                data={data}
+                onQuickLogForKpi={(id) => openQuickLogFor(id)}
+                onNavigateToProjects={() => setActiveTab('projects')}
+                onNavigateToKpis={() => setActiveTab('kpis')}
               />
             )}
             {activeTab === 'kpis' && (

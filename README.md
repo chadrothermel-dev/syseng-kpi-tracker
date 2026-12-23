@@ -113,6 +113,10 @@ Then open **http://localhost:8080**.
 
 ## Latest Changes
 
+### v1.3.0 — 2026-12-23
+- **Detailed Status Dashboard (`StatusDashboard.tsx`):** Added a dedicated **Status Dashboard** view combining Portfolio Health, DORA Delivery Tier, Project Completion & Hours Utilization charts, a full KPI Status Matrix (latest, target, p50, delta, attainment %, RAG status), and a detailed Projects & Tasks breakdown (including open/blocked tasks) with pillar, RAG, and project status filters.
+- **One-Click Dashboard Export & Sharing:** Added **Copy Share Summary** (clipboard-ready brief for Teams/Slack/email), **Export HTML Dashboard** (self-contained offline `.html` snapshot), **Print / PDF**, **Markdown (`.md`)**, and **CSV (`.csv`)** directly on the Status Dashboard.
+
 ### v1.2.0 — 2026-12-21
 - **Full KPI, Project & Task Editing + Safe Confirmations:** Added Edit and Delete KPI (removing associated entries with inline two-step confirmation), Edit Project (including `actualHours`), Edit Task, and inline two-step confirmations for Delete Project, Load Sample Demo Data, and Clear Entries & Projects.
 - **RFC-4180 CSV & Export Hardening:** Upgraded CSV import (`parseCsvImport`) to support quoted commas, escaped `""` quotes, CRLF/multiline cells, calendar date validation, empty-cell rejection, and collision-free UUIDs; added CSV formula-injection neutralization, Markdown table pipe/newline escaping, and local-date report stamps.

@@ -293,10 +293,10 @@ function buildSeedEntries(): KpiEntry[] {
 export function createSeedData(): AppData {
   return {
     version: 1,
-    kpis: DEFAULT_KPIS,
+    kpis: DEFAULT_KPIS.map((k) => ({ ...k })),
     entries: buildSeedEntries(),
-    projects: DEFAULT_PROJECTS,
-    tasks: DEFAULT_TASKS,
+    projects: DEFAULT_PROJECTS.map((p) => ({ ...p })),
+    tasks: DEFAULT_TASKS.map((t) => ({ ...t })),
     lastUpdated: new Date().toISOString(),
   };
 }
@@ -304,7 +304,7 @@ export function createSeedData(): AppData {
 export function createEmptyData(): AppData {
   return {
     version: 1,
-    kpis: DEFAULT_KPIS,
+    kpis: DEFAULT_KPIS.map((k) => ({ ...k })),
     entries: [],
     projects: [],
     tasks: [],

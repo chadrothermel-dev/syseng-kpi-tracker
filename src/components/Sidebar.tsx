@@ -1,5 +1,6 @@
 import {
   Activity,
+  BarChart3,
   Database,
   FileBarChart2,
   FolderKanban,
@@ -9,7 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 
-export type NavTab = 'overview' | 'kpis' | 'checkin' | 'projects' | 'reports' | 'data';
+export type NavTab = 'overview' | 'status' | 'kpis' | 'checkin' | 'projects' | 'reports' | 'data';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -21,6 +22,7 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'status', label: 'Status Dashboard', icon: BarChart3 },
   { id: 'kpis', label: 'KPIs & Trends', icon: TrendingUp },
   { id: 'checkin', label: 'Weekly Check-In', icon: TableProperties },
   { id: 'projects', label: 'Projects & Tasks', icon: FolderKanban },
